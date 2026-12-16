@@ -80,8 +80,7 @@ $pio='D:\packages\platformio\penv\Scripts\pio.exe'
   (`pins_arduino.h: No such file`). The local file uses the core's `m5stack_stickc_plus` variant.
 - **Upload speed**: supported rates are 115200, 250000, 500000, 750000 and 1500000. 921600, common
   in other ESP32 projects, is not on M5Stack's list.
-- **Partitions**: the default 4 MB table gives a 1.28 MB app with OTA. If Wi-Fi or Bluetooth makes
-  the app too big, set `board_build.partitions = huge_app.csv` (3 MB app, no OTA).
+- **Partitions**: the default 4 MB table is in use. See [Storage](#storage) for the options.
 
 ### Libraries (pinned in platformio.ini)
 
@@ -104,6 +103,33 @@ port them:
 | `M5.Axp.GetBatVoltage()` (volts) | `M5.Power.getBatteryVoltage()` (millivolts) |
 | `M5.Beep.tone(4000)` | `M5.Speaker.tone(4000, ms)` |
 | Raw `i2s_read()` | `M5.Mic.record()` |
+
+## Storage
+
+The 4 MB flash is shared between the app and files. There is no SD card slot. The project doesn't
+store any files yet. Choose the split with `board_build.partitions` in `platformio.ini`:
+
+| Partition table | File storage | Max app size | OTA updates |
+|---|---|---|---|
+| `default.csv` (current) | 1.375 MB | 1.25 MB | Yes |
+| `min_spiffs.csv` | 128 KB | 1.875 MB | Yes |
+| `huge_app.csv` | 896 KB | 3 MB | No |
+| `no_ota.csv` | 1.875 MB | 2 MB | No |
+| `noota_3g.csv` | 2.875 MB | 1 MB | No |
+
+The app is about 0.57 MB. Wi-Fi or Bluetooth can push it past 1 MB, so prefer `no_ota.csv` over
+`noota_3g.csv` when more file space is needed.
+
+- **Files**: use LittleFS (bundled with the core). Set `board_build.filesystem = littlefs`, then
+  `#include <LittleFS.h>` and call `LittleFS.begin(true)` (`true` formats on first use). Usable space is slightly
+  less than the table shows.
+- **Preloading files**: put them in `data/` and run `pio run -t uploadfs`. This **replaces
+  everything** in file storage.
+- **Settings**: use `Preferences` (NVS) for small values. It has its own 20 KB partition.
+- **Changing the partition table** usually wipes stored files.
+- **Flash wear**: batch frequent writes such as logs.
+- **Audio**: 16-bit mono at 44.1 kHz is about 88 KB/s, so the default space holds about 16 seconds
+  (about 45 seconds at 16 kHz). Flash writes can stall the loop, so write from a separate task.
 
 ## Code layout
 
